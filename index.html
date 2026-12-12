@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>serviceOS · Repair desk demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f3;font:16px/1.5 system-ui;color:#172f37}header{background:#132e37;color:#e3fcf5;padding:18px 5vw;display:flex;justify-content:space-between;align-items:center}main{max-width:990px;padding:4vw;margin:auto}small{font-size:12px;letter-spacing:.09em;text-transform:uppercase;font-weight:bold;color:#13785f}header small{color:#8be9d4}h1{letter-spacing:-.04em;font-size:clamp(28px,4vw,42px);margin:.35em 0}h2{margin:6px 0 16px;font-size:22px}p{color:#455c67}nav{margin:20px 0;display:flex;gap:12px;flex-wrap:wrap}.panel{display:grid;grid-template-columns:1.6fr 1fr;gap:18px}section,aside{padding:24px;border:1px solid #d7dfe2;background:#fff;border-radius:18px}button{border:0;border-radius:8px;cursor:pointer;background:#05694f;color:white;font:inherit;font-weight:600;padding:12px 18px}nav button{background:white;color:#173d45;border:1px solid #9fbab8}nav button[aria-pressed=true]{background:#163c45;color:white}button:hover{opacity:.85}li{margin:12px 0}.item{display:flex;gap:10px;justify-content:space-between;border-bottom:1px solid #ebedef;padding:12px 0}.subtle{font-size:14px}input{font:inherit;display:block;max-width:100%;padding:9px;margin:7px 0 16px}progress{height:12px;width:100%;accent-color:#007456}#error{color:#a83227}#reset{font-size:14px;background:transparent;text-decoration:underline;color:#235f5c}
+@media(max-width:640px){.panel{grid-template-columns:1fr}nav button{padding:8px;font-size:14px}}
+@media print{button,nav,progress,aside{display:none}.panel{display:block}body{background:white}}
+</style>
+<header><strong>serviceOS &nbsp; / &nbsp; Repair desk</strong><small>Demo mode</small></header>
+<main><h1>From intake to invoice</h1><p>Choose a sample repair. Switch roles as you move the ticket through the shop. No messages, live payments or customer data are involved.</p>
+<nav id="tickets"></nav><div class="panel"><section id="ticket" aria-live="polite"></section><aside><small>Activity log</small><ol id="log"></ol><button id="reset">Reset ticket</button></aside></div></main>
+<script type="module">
+import {advance,openTicket,balance,stages,jobs} from './ticket.mjs';
+const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100);
+const state=jobs.map((_,i)=>openTicket(i));let selected=0;
+const actors=['Service advisor','Technician','Customer','Technician','Quality lead','Cashier','Service advisor'];
+const labels=['Accept device','Confirm diagnosis','Approve estimate','Complete repair','Pass quality check','Record simulated payment','Print sample invoice'];
+const line=(key,n)=>'<div class="item"><span>'+key+'</span><b>'+money(n)+'</b></div>';
+jobs.forEach((item,index)=>{const b=document.createElement('button');b.textContent=item.id+' · '+item.device.split(' · ')[0];b.onclick=()=>{selected=index;render()};$('tickets').append(b)});
+$('reset').onclick=()=>{state[selected]=openTicket(selected);render()};
+function render(){
+ const t=state[selected],j=t.job,s=t.step;
+ [...$('tickets').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===selected)));
+ $('ticket').innerHTML='<small>'+j.id+' · '+actors[s]+'</small><h2>'+stages[s]+(s===6?' · Paid in full':'')+'</h2><progress max="6" value="'+s+'"></progress><h3>'+j.device+'</h3><p>'+j.issue+'</p>'+
+ (s?'<p>'+j.diagnosis+'</p>':'')+(s>=2?line(j.part,j.parts)+line('Labour',j.labour)+line('Total',j.parts+j.labour)+line('Paid',t.paid)+line('Balance',balance(t)):'')+
+ (s===5?'<label>Amount in rupees<input id="amount" type="number" min=".01" step=".01" value="'+balance(t)/100+'"></label>':'')+
+ '<p id="error" role="alert"></p><button id="go">'+labels[s]+'</button><p class="subtle">Simulation only · Fictional data · No tax invoice issued</p>';
+ $('log').innerHTML=t.history.map(e=>'<li>'+e.stage+(e.amount?' · '+money(e.amount):' ✓')+'</li>').join('')||'<li>Waiting for intake</li>';
+ $('go').onclick=()=>{if(s===6)return window.print();try{
+  if(s===5&&!$('amount').checkValidity())throw Error('Use a positive amount with at most two decimal places.');
+  state[selected]=advance(t,stages[s],s===5?Math.round(Number($('amount').value)*100):0);render();
+ }catch(e){$('error').textContent=e.message}};
+}render();
+</script></html>
